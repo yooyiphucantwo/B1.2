@@ -27,7 +27,8 @@ export class GameRuntime {
 
   initialize() {
     this.room.build();
-    this.hand = this.room.createWaveHand(this.renderer.camera);
+    this.hand = this.room.createWaveHand?.(this.renderer.camera)
+      || this.createFallbackWaveHand(this.renderer.camera);
     this.ui.applySettings(this.settings);
     this.ui.bind({
       onStart: () => this.startGame(),
@@ -129,7 +130,31 @@ export class GameRuntime {
     }
   }
 
+  createFallbackWaveHand(camera) {
+    const T = this.renderer.THREE;
+    const hand = new T.Group();
+    const skin = new T.MeshStandardMaterial({ color: 0xe0ae91, roughness: 0.82 });
+    const addPart = (name, x, y, width, height, rotation = 0) => {
+      const part = new T.Mesh(new T.BoxGeometry(width, height, 0.055), skin);
+      part.name = name;
+      part.position.set(x, y, 0);
+      part.rotation.z = rotation;
+      hand.add(part);
+    };
+    addPart("Wave palm", 0, 0, 0.2, 0.22);
+    for (let i = 0; i < 4; i++) addPart("Wave finger", -0.075 + i * 0.05, 0.17, 0.042, 0.16);
+    addPart("Wave thumb", -0.13, -0.035, 0.13, 0.055, -0.65);
+    hand.position.set(0.43, -0.23, -0.82);
+    hand.visible = false;
+    camera.add(hand);
+    return hand;
+  }
+
   updateWave(delta) {
+    if (!this.hand) {
+      this.waveTimer = 0;
+      return;
+    }
     if (this.waveTimer <= 0) {
       this.hand.visible = false;
       this.hand.rotation.z = 0;
